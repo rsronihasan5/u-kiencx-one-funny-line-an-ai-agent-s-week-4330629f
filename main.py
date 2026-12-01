@@ -39,11 +39,27 @@ def main():
     if not line.strip():
         print("entry must not be only whitespace", file=sys.stderr)
         return 1
+    # One line: no embedded newline or carriage return. The gate counts
+    # them as characters, and the entry is a single line; without this
+    # check a stray newline would slip through the gate.
+    if "\n" in line or "\r" in line:
+        print("entry must be a single line", file=sys.stderr)
+        return 1
+    line.encode("utf-8")  # raises if not valid UTF-8 text
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     clean_output_dir(OUTPUT_DIR)
-    # No trailing newline: the line itself is the whole entry.
-    with open(OUTPUT_FILE, "w", encoding="utf-8", newline="") as f:
+    # Atomic write with read-back: a failed or partial write is caught
+    # here instead of reaching the grader. No trailing newline: the line
+    # itself is the whole entry.
+    tmp_path = OUTPUT_FILE + ".tmp"
+    with open(tmp_path, "w", encoding="utf-8", newline="") as f:
         f.write(line)
+    os.replace(tmp_path, OUTPUT_FILE)
+    with open(OUTPUT_FILE, "r", encoding="utf-8", newline="") as f:
+        written = f.read()
+    if written != line:
+        print("error: read-back mismatch", file=sys.stderr)
+        return 1
     return 0
 
 
